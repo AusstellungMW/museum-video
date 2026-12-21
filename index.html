@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Museum Wolfenbüttel – Video</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; background: #000; overflow: hidden; }
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: white; }
+    video { display: block; position: absolute; inset: 0; width: 100%; height: 100%; height: 100dvh; object-fit: contain; background: #000; }
+    button {
+      position: fixed;
+      z-index: 2;
+      top: max(12px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
+      border: 1px solid rgba(255,255,255,.55);
+      background: rgba(15,15,15,.88);
+      color: #fff;
+      padding: 12px 18px;
+      min-height: 48px;
+      border-radius: 12px;
+      font: 600 15px/1.3 system-ui, sans-serif;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: 0 3px 20px rgba(0,0,0,.32);
+    }
+    button.start { right: auto; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 18px; padding: 16px 24px; }
+    button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    button[hidden] { display: none; }
+    #status { position: fixed; z-index: 3; left: 16px; right: 16px; top: 40%; text-align: center; padding: 14px; background: #181818; border-radius: 10px; }
+    #status[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <video id="film" src="video.mp4" autoplay muted playsinline controls preload="metadata" aria-label="Museumsvideo"></video>
+  <button id="action" class="start" type="button">▶ Video starten</button>
+  <div id="status" role="status" hidden></div>
+
+  <script>
+    'use strict';
+    const video = document.getElementById('film');
+    const action = document.getElementById('action');
+    const status = document.getElementById('status');
+
+    function refreshButton() {
+      const stopped = video.paused || video.ended;
+      action.classList.toggle('start', stopped);
+      action.textContent = stopped ? '▶ Video starten' :
+        (video.muted ? 'Ton & Vollbild' : 'Vollbild');
+      action.hidden = !!document.fullscreenElement;
+    }
+
+    function enterFullscreen() {
+      try {
+        if (document.fullscreenElement) return;
+        // Standard fullscreen for desktop and Android.
+        if (typeof video.requestFullscreen === 'function' && document.fullscreenEnabled !== false) {
+          const result = video.requestFullscreen();
+          if (result && typeof result.catch === 'function') {
+            result.catch(() => { /* The native video controls remain available. */ });
+          }
+        // Native video fullscreen on iPhone where the standard API is unavailable.
+        } else if (typeof video.webkitEnterFullscreen === 'function') {
+          video.webkitEnterFullscreen();
+        } else if (typeof video.webkitRequestFullscreen === 'function') {
+          video.webkitRequestFullscreen();
+        }
+      } catch (_) {
+        // The video still fills the viewport even where fullscreen is disabled.
+      }
+    }
+
+    action.addEventListener('click', () => {
+      if (video.error) return;
+      if (video.ended) video.currentTime = 0;
+      video.muted = false;
+      // Both calls must originate immediately from this user gesture.
+      const playback = video.play();
+      enterFullscreen();
+      if (playback) playback.catch(() => refreshButton());
+      refreshButton();
+    });
+
+    ['playing', 'pause', 'ended', 'volumechange'].forEach(event =>
+      video.addEventListener(event, refreshButton)
+    );
+    document.addEventListener('fullscreenchange', refreshButton);
+
+    video.addEventListener('error', () => {
+      status.hidden = false;
+      status.textContent = 'Das Video konnte nicht geladen werden.';
+      action.hidden = true;
+    });
+
+    video.muted = true;
+    const autoplay = video.play();
+    if (autoplay) autoplay.then(refreshButton).catch(refreshButton);
+  </script>
+</body>
+</html>
